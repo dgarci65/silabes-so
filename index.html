@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Joc de Síl·labes i Sons</title>
+    <style>
+        body {
+            background-color: #00DBDE;
+            background-image: linear-gradient(90deg, #00DBDE 0%, #FC00FF 100%);
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            color: white;
+        }
+
+        .container {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 30px;
+            border-radius: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center;
+            max-width: 600px;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+        }
+
+        .score-box { padding: 10px 20px; border-radius: 10px; }
+        .success { background-color: #4CAF50; }
+        .error { background-color: #F44336; }
+
+        .game-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            color: #333;
+            padding: 20px;
+            font-size: 2.5rem;
+            font-weight: bold;
+            border-radius: 15px;
+            cursor: pointer;
+            border: 5px solid transparent;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .card:hover { transform: scale(1.05); }
+        .card.selected { border-color: #FFEB3B; background-color: #FFF9C4; }
+        .card.hidden { opacity: 0; pointer-events: none; }
+
+        .sound-btn {
+            font-size: 3rem;
+            background: #FF5722;
+            color: white;
+            border-radius: 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 5px solid #000;
+        }
+
+        #feedback {
+            position: fixed;
+            font-size: 6rem;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            display: none;
+        }
+
+        .final-screen {
+            display: none;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        button.restart {
+            padding: 15px 30px;
+            font-size: 1.5rem;
+            background: #FFEB3B;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="game-ui">
+        <h1>ESCOLTA I TRIA!</h1>
+        
+        <div class="stats">
+            <div class="score-box success">Encerts: <span id="hits">0</span></div>
+            <div class="score-box error">Errors: <span id="misses">0</span></div>
+        </div>
+
+        <div class="game-grid">
+            <div id="sounds-col" style="display:flex; flex-direction:column; gap:15px;"></div>
+            <div id="words-col" style="display:flex; flex-direction:column; gap:15px;"></div>
+        </div>
+    </div>
+
+    <div class="container final-screen" id="final-ui">
+        <h1>JOC ACABAT! 🏁</h1>
+        <p id="final-stats" style="font-size: 1.8rem;"></p>
+        <button class="restart" onclick="location.reload()">TORNAR A JUGAR</button>
+    </div>
+
+    <div id="feedback"></div>
+
+    <script>
+        const syllables = ['CO', 'MU', 'TO', 'RA'];
+        let hits = 0;
+        let misses = 0;
+        let selectedSyllable = null;
+        let selectedSound = null;
+
+        function speak(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'es-ES'; // Configurat en castellà per la fonètica de les síl·labes
+            utterance.rate = 0.8;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function showFeedback(isCorrect) {
+            const f = document.getElementById('feedback');
+            f.innerText = isCorrect ? '✅ BIEN' : '❌';
+            f.style.color = isCorrect ? '#4CAF50' : '#F44336';
+            f.style.display = 'block';
+            setTimeout(() => f.style.display = 'none', 600);
+        }
+
+        function checkMatch() {
+            if (selectedSyllable && selectedSound) {
+                if (selectedSyllable.dataset.val === selectedSound.dataset.val) {
+                    hits++;
+                    document.getElementById('hits').innerText = hits;
+                    showFeedback(true);
+                    selectedSyllable.classList.add('hidden');
+                    selectedSound.classList.add('hidden');
+                    if (hits === syllables.length) endGame();
+                } else {
+                    misses++;
+                    document.getElementById('misses').innerText = misses;
+                    showFeedback(false);
+                    selectedSyllable.classList.remove('selected');
+                    selectedSound.classList.remove('selected');
+                }
+                selectedSyllable = null;
+                selectedSound = null;
+            }
+        }
+
+        function endGame() {
+            document.getElementById('game-ui').style.display = 'none';
+            document.getElementById('final-ui').style.display = 'flex';
+            document.getElementById('final-stats').innerText = `Has fet ${hits} encerts i ${misses} errors.`;
+        }
+
+        // Inicialitzar joc
+        const soundOrder = [...syllables].sort(() => Math.random() - 0.5);
+        const wordOrder = [...syllables].sort(() => Math.random() - 0.5);
+
+        const soundsCol = document.getElementById('sounds-col');
+        const wordsCol = document.getElementById('words-col');
+
+        soundOrder.forEach(s => {
+            const btn = document.createElement('div');
+            btn.className = 'card sound-btn';
+            btn.innerHTML = '🔊';
+            btn.dataset.val = s;
+            btn.onclick = () => {
+                speak(s);
+                if(selectedSound) selectedSound.classList.remove('selected');
+                selectedSound = btn;
+                btn.classList.add('selected');
+                checkMatch();
+            };
+            soundsCol.appendChild(btn);
+        });
+
+        wordOrder.forEach(s => {
+            const btn = document.createElement('div');
+            btn.className = 'card';
+            btn.innerText = s;
+            btn.dataset.val = s;
+            btn.onclick = () => {
+                if(selectedSyllable) selectedSyllable.classList.remove('selected');
+                selectedSyllable = btn;
+                btn.classList.add('selected');
+                checkMatch();
+            };
+            wordsCol.appendChild(btn);
+        });
+    </script>
+</body>
+</html>
